@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leak Detection Dashboard</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .leak-indicator {
+            font-weight: bold;
+        }
+        .leak-yes {
+            color: #dc3545;
+        }
+        .leak-no {
+            color: #28a745;
+        }
+        .card-shadow {
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .pulse-card {
+            transition: all 0.3s ease;
+        }
+        .pulse-card:hover {
+            transform: translateY(-2px);
+        }
+        .status-healthy {
+            background: linear-gradient(135deg, #d4edda, #c3e6cb);
+        }
+        .status-leak {
+            background: linear-gradient(135deg, #f8d7da, #f5c6cb);
+            animation: pulse-red 2s infinite;
+        }
+        @keyframes pulse-red {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid py-4">
+        <header class="mb-4">
+            <h1 class="text-center">🌊 Pipeline Leak Detection System</h1>
+            <p class="text-center text-muted" id="last-update">Last updated: --</p>
+        </header>
+
+        <!-- Summary Cards -->
+        <div class="row mb-4" id="summary-cards">
+            <div class="col-md-4 mb-3">
+                <div class="card card-shadow">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Total Nodes</h5>
+                        <p class="display-4" id="total-nodes">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card card-shadow">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Nodes with Leak</h5>
+                        <p class="display-4 text-danger" id="leak-nodes">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card card-shadow">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Healthy Nodes</h5>
+                        <p class="display-4 text-success" id="healthy-nodes">0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Node Cards -->
+        <div class="row mb-4" id="node-cards">
+            <!-- Nodes will be populated here -->
+        </div>
+
+        <!-- Charts -->
+        <div class="row mb-4">
+            <div class="col-lg-6 mb-4">
+                <div class="card card-shadow">
+                    <div class="card-header">
+                        <h5 class="mb-0">Spectral Entropy Over Time</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="entropy-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6 mb-4">
+                <div class="card card-shadow">
+                    <div class="card-header">
+                        <h5 class="mb-0">Envelope Variation Over Time</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="envelope-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-lg-6 mb-4">
+                <div class="card card-shadow">
+                    <div class="card-header">
+                        <h5 class="mb-0">Peak Frequency Over Time</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="frequency-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6 mb-4">
+                <div class="card card-shadow">
+                    <div class="card-header">
+                        <h5 class="mb-0">Signal Energy Over Time</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="energy-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-4 text-center text-muted">
+            <p>🌡️ Real-time vibration monitoring system | API: <code>/api/sensor-data</code></p>
+        </footer>
+    </div>
+
+    <script>
+        // Chart.js colors
+        const COLORS = {
+            healthy: '#28a745',
+            leak: '#dc3545',
+            svm: '#007bff',
+            rf: '#6f42c1'
+        };
+
+        // Chart instances
+        let entropyChart, envelopeChart, frequencyChart, energyChart;
+
+        // Initialize charts
+        function initCharts() {
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top'
+                    }
+                }
+            };
+
+            entropyChart = new Chart(document.getElementById('entropy-chart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Node 1',
+                        data: [],
+                        borderColor: COLORS.healthy,
+                        fill: false
+                    }, {
+                        label: 'Node 2',
+                        data: [],
+                        borderColor: COLORS.leak,
+                        fill: false
+                    }, {
+                        label: 'Node 3',
+                        data: [],
+                        borderColor: COLORS.svm,
+                        fill: false
+                    }]
+                },
+                options: chartOptions
+            });
+
+            envelopeChart = new Chart(document.getElementById('envelope-chart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Node 1',
+                        data: [],
+                        borderColor: COLORS.healthy,
+                        fill: false
+                    }, {
+                        label: 'Node 2',
+                        data: [],
+                        borderColor: COLORS.leak,
+                        fill: false
+                    }, {
+                        label: 'Node 3',
+                        data: [],
+                        borderColor: COLORS.rf,
+                        fill: false
+                    }]
+                },
+                options: chartOptions
+            });
+
+            frequencyChart = new Chart(document.getElementById('frequency-chart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Node 1',
+                        data: [],
+                        borderColor: COLORS.svm,
+                        fill: false
+                    }, {
+                        label: 'Node 2',
+                        data: [],
+                        borderColor: COLORS.rf,
+                        fill: false
+                    }, {
+                        label: 'Node 3',
+                        data: [],
+                        borderColor: COLORS.healthy,
+                        fill: false
+                    }]
+                },
+                options: chartOptions
+            });
+
+            energyChart = new Chart(document.getElementById('energy-chart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Node 1',
+                        data: [],
+                        borderColor: COLORS.leak,
+                        fill: false
+                    }, {
+                        label: 'Node 2',
+                        data: [],
+                        borderColor: COLORS.healthy,
+                        fill: false
+                    }, {
+                        label: 'Node 3',
+                        data: [],
+                        borderColor: COLORS.svm,
+                        fill: false
+                    }]
+                },
+                options: chartOptions
+            });
+        }
+
+        // Fetch sensor data
+        async function fetchSensorData() {
+            try {
+                const response = await fetch('/api/sensor-data');
+                const data = await response.json();
+                updateDashboard(data);
+            } catch (error) {
+                console.error('Error fetching sensor data:', error);
+            }
+        }
+
+        // Update dashboard with new data
+        function updateDashboard(data) {
+            // Update last update time
+            document.getElementById('last-update').textContent = `Last updated: ${data.last_updated}`;
+
+            // Get nodes
+            const nodes = data.nodes;
+            const history = data.history;
+
+            // Calculate summary stats
+            const nodeIds = Object.keys(nodes);
+            let leakCount = 0;
+            let healthyCount = 0;
+
+            // Update node cards
+            const nodeCardsContainer = document.getElementById('node-cards');
+            nodeCardsContainer.innerHTML = '';
+
+            nodeIds.forEach(nodeId => {
+                const node = nodes[nodeId];
+                const nodeHistory = history[nodeId];
+
+                if (node.leak_status) {
+                    leakCount++;
+                } else {
+                    healthyCount++;
+                }
+
+                const cardClass = node.leak_status ? 'status-leak' : 'status-healthy';
+                const statusText = node.leak_status ? 'LEAK DETECTED 🚨' : 'Healthy ✅';
+
+                const cardHTML = `
+                    <div class="col-md-4 mb-3">
+                        <div class="card card-shadow pulse-card ${cardClass}">
+                            <div class="card-body">
+                                <h5 class="card-title">${nodeId}</h5>
+                                <p class="leak-indicator ${node.leak_status ? 'leak-yes' : 'leak-no'}">${statusText}</p>
+                                <hr>
+                                <p><strong>Pump State:</strong> ${node.current_pump_state}</p>
+                                <p><strong>Base Leak Prob:</strong> ${(node.base_leak_prob * 100).toFixed(1)}%</p>
+                                <p><strong>SVM Probability:</strong> ${(node.svm_prob * 100).toFixed(1)}%</p>
+                                <p><strong>RF Probability:</strong> ${(node.rf_prob * 100).toFixed(1)}%</p>
+                                <hr>
+                                <p><strong>Features:</strong></p>
+                                <ul class="list-unstyled mb-0">
+                                    <li>Peak: ${node.last_reading.peak_frequency.toFixed(1)} Hz</li>
+                                    <li>Energy: ${node.last_reading.signal_energy.toFixed(3)}</li>
+                                    <li>Entropy: ${node.last_reading.spectral_entropy.toFixed(3)}</li>
+                                    <li>Envelope: ${node.last_reading.envelope_variation.toFixed(3)}</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                nodeCardsContainer.innerHTML += cardHTML;
+            });
+
+            // Update summary cards
+            document.getElementById('total-nodes').textContent = nodeIds.length;
+            document.getElementById('leak-nodes').textContent = leakCount;
+            document.getElementById('healthy-nodes').textContent = healthyCount;
+
+            // Update charts
+            if (nodeHistory && nodeHistory.timestamps.length > 0) {
+                const timestamps = nodeHistory.timestamps.slice(-20);
+
+                // Update entropy chart
+                updateChartData(entropyChart, 'Spectral Entropy', [
+                    { label: 'Node 1', data: nodeHistory.spectral_entropy, color: COLORS.healthy },
+                    { label: 'Node 2', data: nodeHistory.spectral_entropy, color: COLORS.leak },
+                    { label: 'Node 3', data: nodeHistory.spectral_entropy, color: COLORS.rf }
+                ], timestamps);
+
+                // Update envelope chart
+                updateChartData(envelopeChart, 'Envelope Variation', [
+                    { label: 'Node 1', data: nodeHistory.envelope_variation, color: COLORS.healthy },
+                    { label: 'Node 2', data: nodeHistory.envelope_variation, color: COLORS.leak },
+                    { label: 'Node 3', data: nodeHistory.envelope_variation, color: COLORS.rf }
+                ], timestamps);
+
+                // Update frequency chart
+                updateChartData(frequencyChart, 'Peak Frequency (Hz)', [
+                    { label: 'Node 1', data: nodeHistory.peak_frequency, color: COLORS.svm },
+                    { label: 'Node 2', data: nodeHistory.peak_frequency, color: COLORS.rf },
+                    { label: 'Node 3', data: nodeHistory.peak_frequency, color: COLORS.healthy }
+                ], timestamps);
+
+                // Update energy chart
+                updateChartData(energyChart, 'Signal Energy', [
+                    { label: 'Node 1', data: nodeHistory.signal_energy, color: COLORS.leak },
+                    { label: 'Node 2', data: nodeHistory.signal_energy, color: COLORS.healthy },
+                    { label: 'Node 3', data: nodeHistory.signal_energy, color: COLORS.svm }
+                ], timestamps);
+            }
+        }
+
+        // Update chart data
+        function updateChartData(chart, label, datasets, timestamps) {
+            chart.data.labels = timestamps;
+            datasets.forEach(ds => {
+                const existingIndex = chart.data.datasets.findIndex(d => d.label === ds.label);
+                if (existingIndex >= 0) {
+                    chart.data.datasets[existingIndex].data = ds.data;
+                    chart.data.datasets[existingIndex].borderColor = ds.color;
+                } else {
+                    chart.data.datasets.push({
+                        label: ds.label,
+                        data: ds.data,
+                        borderColor: ds.color,
+                        fill: false
+                    });
+                }
+            });
+            chart.update();
+        }
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+            fetchSensorData();
+
+            // Refresh data every 2 seconds
+            setInterval(fetchSensorData, 2000);
+        });
+    </script>
+</body>
+</html>

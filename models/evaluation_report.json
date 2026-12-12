@@ -1,0 +1,64 @@
+{
+  "svm": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "confusion_matrix": [
+      [
+        277,
+        0
+      ],
+      [
+        0,
+        123
+      ]
+    ]
+  },
+  "random_forest": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "confusion_matrix": [
+      [
+        277,
+        0
+      ],
+      [
+        0,
+        123
+      ]
+    ]
+  },
+  "feature_importances": [
+    {
+      "feature": "peak_frequency",
+      "importance": 0.5576531173213846
+    },
+    {
+      "feature": "envelope_variation",
+      "importance": 0.18597877472257282
+    },
+    {
+      "feature": "spectral_entropy",
+      "importance": 0.1379001159136206
+    },
+    {
+      "feature": "signal_energy",
+      "importance": 0.1082469933051532
+    },
+    {
+      "feature": "pump_state_high",
+      "importance": 0.006735111292861542
+    },
+    {
+      "feature": "pump_state_off",
+      "importance": 0.0022305969939445613
+    },
+    {
+      "feature": "pump_state_low",
+      "importance": 0.0012552904504628782
+    }
+  ]
+}
