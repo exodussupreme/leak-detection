@@ -1,9 +1,4 @@
-numpy
-pandas
-scikit-learn
-matplotlib
-flask
-flask-cors
-joblib
-bcrypt>=4.0.0
-structlog>=23.1.0
+scikit-learn==1.10.0
+numpy==2.5.3
+pandas==3.1.2
+joblib==1.6.0
