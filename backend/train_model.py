@@ -1,3 +1,4 @@
+import os 
 import pandas as pd
 import numpy as np
 from sklearn.model_selection import train_test_split
@@ -11,7 +12,10 @@ import os
 
 def main():
     # Load the synthetic dataset
-    df = pd.read_csv('../data/synthetic_dataset.csv')
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    DATA_PATH = os.path.join(BASE_DIR, '..', 'data', 'synthetic_dataset.csv')
+    MODEL_DIR = os.path.join(BASE_DIR, '..', 'models')
+    df = pd.read_csv(DATA_PATH)
 
     # Features and label
     # We have 4 numeric features and one categorical feature (pump_state)
